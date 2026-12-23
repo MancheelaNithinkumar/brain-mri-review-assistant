@@ -1,0 +1,11 @@
+data/
+node_modules/
+dist/
+*.pt
+manifest.json
+__pycache__/
+.pytest_cache/
+reports/sample_images.png
+.venv/
+.format-tools/
+.ruff_cache/
