@@ -1,5 +1,13 @@
 # Development log
 
+## Directory reorganization
+
+Moved Vite, React, browser tests and npm files under frontend. Moved audit, training, checkpoint and manifest under backend. Updated path resolution, Docker build context exclusions and setup commands. Type checking, Vite build and all 20 backend tests passed. The Edge workflow passed on both the FastAPI production bundle and Vite proxy after API startup. Temporary servers stopped. No retraining or Docker build performed.
+
+## Local report judge
+
+Inspected Ollama via rtk ollama list and GET /api/tags. GPU discovery initially delayed responses. A schema probe succeeded after startup. Added backend/judge.py and integrated checkpoint identity and Grad-CAM status in backend/main.py. No training or weight changes. Updated src.tsx and workflow.mjs. A live model emitted “No issues found.” as an issue, so the parser filters specific empty-list phrases. Added backend/tests/test_judge.py and documented configuration and live observations in README, testing_report and llm_judge_evaluation. Ran rtk python -m pytest backend/tests -q --disable-warnings, strict tsc, Vite build and Edge with TEST_JUDGE enabled. All 20 tests and the live workflow passed. Model judgments remain variable.
+
 0. Inspected empty workspace with rtk git status -sb, rtk pip list, rtk python -V, rtk node -v, rtk nvidia-smi and PowerShell hardware queries. Created environment_audit.md. CPU-only Torch led to frozen feature extraction.
 1. Ran rtk git clone --depth 1 for the supplied repository and rtk python audit.py. Created audit.py, manifest.json, dataset_audit.md, dataset_statistics.json, class_distribution.png and sample_images.png. All 5712 decoded. Repeated audit after adding true formats and metadata caveats. No patient mapping or license file.
 2. Created backend/model.py and train.py. Initial JPEG frame attribute failure fixed using a single-frame fallback. Split recorded in split.json with disjoint groups.

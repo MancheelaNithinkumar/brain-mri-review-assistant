@@ -1,4 +1,4 @@
-from pathlib import Path
+from .paths import MANIFEST, REPORTS, ROOT
 from collections import Counter
 import json, hashlib
 from PIL import Image, ImageOps
@@ -6,11 +6,11 @@ import numpy as np
 from scipy.fft import dctn
 import matplotlib.pyplot as plt
 
-out = Path("reports")
+out = REPORTS
 rows = []
 errors = []
 samples = {}
-for p in sorted(Path("data/Training").rglob("*")):
+for p in sorted((ROOT / "data/Training").rglob("*")):
     if not p.is_file():
         continue
     try:
@@ -24,7 +24,7 @@ for p in sorted(Path("data/Training").rglob("*")):
                 samples[label] = ImageOps.pad(im.convert("RGB"), (224, 224))
             rows.append(
                 [
-                    p.as_posix(),
+                    p.relative_to(ROOT).as_posix(),
                     label,
                     hashlib.sha256(raw).hexdigest(),
                     h,
@@ -78,7 +78,7 @@ stats.update(
     multi_groups=sum(n > 1 for n in counts.values()),
 )
 (out / "dataset_statistics.json").write_text(json.dumps(stats, indent=2))
-Path("manifest.json").write_text(
+MANIFEST.write_text(
     json.dumps([[r[0], r[1], root(i)] for i, r in enumerate(rows)])
 )
 plt.bar(list(samples), list(stats["classes"].values()))

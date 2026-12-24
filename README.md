@@ -1,32 +1,134 @@
-# NeuroScan-AI
+# CerebraIQ
 
-Local research prototype for the Mars Shot X hackathon. A qualified radiologist must make the clinical assessment. Use only de-identified images with permission. The app has no authentication. Keep it on loopback.
+**Intelligence Behind Every Image.**
 
-## Run from the workspace root
+CerebraIQ is a local research prototype for reviewing brain MRI images. It classifies supported images, provides model scores and optional visual explanations, and offers research tools for batch analysis, similar-image search, report review, and context-aware chat.
 
-Python 3.11 and Node 24 were used. With the existing baseline.pt and reports/metrics.json, skip dataset acquisition and training. On a clean machine use a Python virtual environment and these commands.
+> **Research use only. Not a medical device.** A classifier result cannot diagnose or rule out disease. A qualified radiologist must make the clinical assessment. Use only images you are authorized to process, and do not expose this unauthenticated prototype to a public network.
+
+## What it does
+
+- Analyze one JPEG or PNG image and show one of four model labels with relative class scores.
+- Generate an optional Grad-CAM visualization to show image regions that influenced a model score. It is not a segmentation mask or tumor boundary.
+- Review measured evaluation metrics and documented limitations.
+- Process bounded batches and export results.
+- Search a locally built, training-partition image index for visual similarities. Similarity does not establish shared pathology.
+- Ask CerebraChat questions about a selected analysis and curated educational notes. The chat is not an image interpreter or diagnostic service.
+- Optionally evaluate structured report text with a local Ollama model.
+- Keep analysis history in memory by default, or opt in to local SQLite retention in Settings.
+
+**Supported image input:** single-frame JPEG or PNG, up to 8 MiB, with supported dimensions from 32 to 4096 pixels. DICOM/PACS integration is not implemented.
+
+## Requirements
+
+- Python 3.11
+- Node.js 24 (or the project-compatible Node version)
+- Microsoft Edge for browser workflow tests
+- A local model checkpoint and evaluation artifacts for inference
+- The source dataset and generated index for visual search
+- Ollama with `llama3.2:latest` for optional Chat and report-judge features
+
+Dataset images and model weights are not included in this repository. Follow their respective licenses and obtain any required permissions before use or redistribution.
+
+## Run locally
+
+Open separate PowerShell terminals at the repository root.
+
+### Install dependencies
 
 ```powershell
-rtk python -m pip install -r backend/requirements.txt
-rtk git clone https://github.com/Sanvitha174/Mars-Shot-X-Dataset-.git data
-rtk git -C data checkout 35877710cd66c2dfb1cf577fdd0c3b4a61b1d083
-rtk python audit.py
-rtk python -u train.py
-rtk npm ci
-rtk npx vite build
-rtk python -m uvicorn backend.main:app --host 127.0.0.1 --no-access-log
+python -m pip install -r backend/requirements.txt
+npm --prefix frontend ci
 ```
 
-Open http://127.0.0.1:8000. The first training run needs internet for ImageNet weights. Rebuilding regenerates local artifacts. Keep checkpoint, split, manifest, history and metrics together. Restart the API after training. Only load trusted checkpoints. For development use rtk npx vite in another terminal.
+### Start the API and frontend
+
+For local development, start FastAPI and Vite:
+
+```powershell
+python -m uvicorn backend.main:app --reload --reload-dir backend --host 127.0.0.1 --port 8000 --no-access-log
+npm --prefix frontend run dev
+```
+
+Open <http://127.0.0.1:5173>. Vite proxies API requests to FastAPI on port 8000.
+
+To run the built frontend instead:
+
+```powershell
+npm --prefix frontend run build
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Open <http://127.0.0.1:8000>. API documentation is available at <http://127.0.0.1:8000/docs>.
+
+### Prepare a clean local installation
+
+The following steps acquire the dataset separately, audit it, train a checkpoint if needed, and build the visual-search index. They require the dataset repository and its license to permit your intended use. Training downloads pretrained ImageNet weights and can regenerate evaluation artifacts; do not run it if you need to preserve an existing checkpoint or metrics.
+
+```powershell
+git clone https://github.com/Sanvitha174/Mars-Shot-X-Dataset-.git data
+git -C data checkout 35877710cd66c2dfb1cf577fdd0c3b4a61b1d083
+python -m backend.audit
+# Run only if backend/baseline.pt is not already present.
+python -u -m backend.train
+python -m backend.search
+npm --prefix frontend run build
+```
+
+Keep the generated checkpoint, manifest, split, metrics, dataset, and search index from the same run together. The dataset, checkpoint, manifest, local database, and search index are intentionally excluded from Git.
+
+## Optional local Ollama
+
+Chat and report evaluation use Ollama when it is available. The API does not download models automatically.
+
+```powershell
+ollama serve
+ollama pull llama3.2:latest
+ollama list
+```
+
+Optional settings, applied when starting or restarting FastAPI:
+
+```powershell
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+$env:OLLAMA_MODEL = "llama3.2:latest"
+$env:OLLAMA_TIMEOUT = "90"
+```
+
+The backend restricts Ollama to loopback addresses. The report judge receives structured text and scores, not the uploaded image. See [the report-judge evaluation](reports/llm_judge_evaluation.md).
 
 ## Verify
 
-From another terminal with dataset and Edge installed, run the checks below. The browser test uses the first held-out file. Use reports/split.json as zero-based indices into manifest.json.
+Run backend tests and the frontend type check:
 
 ```powershell
-rtk python -m pytest backend/tests -q
-rtk npx tsc --noEmit --strict --skipLibCheck --jsx react-jsx --moduleResolution bundler --module esnext --target es2022 src.tsx
-rtk node workflow.mjs
+python -m pytest backend/tests -q
+npm --prefix frontend run typecheck
 ```
 
-See [model card](MODEL_CARD.md), [evaluation](reports/model_evaluation.md), [architecture](reports/system_architecture.md), [testing](reports/testing_report.md) and [demo](reports/demo.md). No redistribution rights assumed for images or derived artifacts.
+The browser workflow requires the built app at `http://127.0.0.1:8000`, the local dataset, and Microsoft Edge:
+
+```powershell
+npm --prefix frontend test
+```
+
+To include the live, multi-turn chat and retry checks, start Ollama with the configured model and run:
+
+```powershell
+$env:TEST_CHAT = "1"
+npm --prefix frontend test
+```
+
+## Documentation
+
+- [Product requirements (PRD)](docs/PRD.md)
+- [Technical requirements (TRD)](docs/TRD.md)
+- [Model card](MODEL_CARD.md) and [measured evaluation](reports/model_evaluation.md)
+- [System architecture](reports/v2_architecture.md)
+- [Limitations](reports/limitations.md)
+- [Testing report](reports/v2_testing_report.md)
+- [Batch protocol](reports/bulk_analysis.md)
+- [Visual-search evaluation](reports/visual_search_evaluation.md)
+- [CerebraChat evaluation](reports/neurochat_evaluation.md)
+- [Report-judge evaluation](reports/llm_judge_evaluation.md)
+- [Demo guide](reports/v2_hackathon_demo.md)

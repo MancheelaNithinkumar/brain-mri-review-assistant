@@ -1,6 +1,6 @@
 # Local architecture
 
-audit.py → manifest.json → train.py → baseline.pt and evaluation files. The manifest stores path, label and connected group ID. Training and inference share backend/model.py. Local FastAPI loads the state dictionary at startup and serves the Vite production bundle from dist.
+backend/audit.py → backend/manifest.json → backend/train.py → backend/baseline.pt and evaluation files. The manifest stores path, label and connected group ID. Training and inference share backend/model.py. Local FastAPI loads the state dictionary at startup and serves the Vite production bundle from frontend/dist.
 
 GET /health reports readiness. GET /api/v1/model-info returns the preprocessing contract. GET /api/v1/metrics returns held-out statistics. POST /api/v1/predict or /api/v1/explain accepts the raw JPEG or PNG body with corresponding Content-Type, up to 8 MiB. Send one single-frame image with each dimension between 32 and 4096. The decoder checks actual format. HTTP 413, 415, 422 and 503 cover size, type, decoding and missing weights.
 

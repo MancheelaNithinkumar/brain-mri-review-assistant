@@ -1,7 +1,12 @@
 data
-node_modules
+frontend/node_modules
+backend/manifest.json
+backend/__pycache__
+backend/tests
 .git
 .venv
 .format-tools
 .ruff_cache
 reports/sample_images.png
+backend/local.sqlite*
+backend/reference*.npz

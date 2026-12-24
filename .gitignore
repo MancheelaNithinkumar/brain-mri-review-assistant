@@ -9,3 +9,10 @@ reports/sample_images.png
 .venv/
 .format-tools/
 .ruff_cache/
+backend/local.sqlite*
+backend/reference*.npz
+frontend/test-fixtures/
+.code-in/
+.env
+.env.*
+!.env.example

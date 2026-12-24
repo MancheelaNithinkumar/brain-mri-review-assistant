@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
-from pathlib import Path
+from .paths import CHECKPOINT, REPORTS, DIST
 from io import BytesIO
-from uuid import uuid4
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from base64 import b64encode
 import json
 import numpy as np
@@ -11,23 +11,50 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from .model import network, classes, config, normalize, decode, torch
 
-warning = "Research only. A qualified radiologist must make the clinical assessment. Scores are uncalibrated. Grad-CAM shows exploratory model attention, not tumor boundaries or clinical findings."
+from hashlib import sha256
+from . import history, batch, search, chat
+from .uploads import read_image
+from fastapi.responses import FileResponse
+from .judge import router, warning
 
 
 @asynccontextmanager
 async def lifespan(app):
     app.state.net = None
-    if Path("baseline.pt").exists():
-        checkpoint = torch.load("baseline.pt", map_location="cpu", weights_only=True)
+    app.state.version = None
+    if CHECKPOINT.exists():
+        checkpoint = torch.load(CHECKPOINT, map_location="cpu", weights_only=True)
         if checkpoint["config"] != config:
             raise RuntimeError("Model configuration mismatch")
         net = network()
         net.load_state_dict(checkpoint["state"])
         app.state.net = net.requires_grad_(False)
+        app.state.version = (
+            "EfficientNet-B0@" + sha256(CHECKPOINT.read_bytes()).hexdigest()
+        )
     yield
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+)
+
+
+@app.middleware("http")
+async def privacy(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+app.include_router(router)
+app.include_router(history.router)
+app.include_router(batch.router)
+app.include_router(search.router)
+app.include_router(chat.router)
 api = "/api/v1"
 
 
@@ -41,6 +68,7 @@ def info():
     return dict(
         **health(),
         architecture="EfficientNet-B0",
+        model=app.state.version,
         preprocessing=config,
         limitations=warning,
     )
@@ -48,10 +76,16 @@ def info():
 
 @app.get(api + "/metrics")
 def metrics():
-    p = Path("reports/metrics.json")
+    p = REPORTS / "metrics.json"
     if not p.exists():
         raise HTTPException(404, "Evaluation unavailable")
-    return json.loads(p.read_text())
+    return dict(
+        **json.loads(p.read_text()),
+        split={
+            k: len(v)
+            for k, v in json.loads((REPORTS / "split.json").read_text()).items()
+        },
+    )
 
 
 def png(im):
@@ -106,34 +140,32 @@ def analyze(raw, visual):
     features = net.features(normalize(image)[None]).requires_grad_(visual)
     scores = net.classifier(net.avgpool(features).flatten(1))[0]
     index = int(scores.argmax())
-    label = classes[index]
-    result = dict(
-        id=uuid4().hex,
-        category=label,
-        probabilities=dict(zip(classes, scores.detach().softmax(0).tolist())),
-        status="Radiologist review pending",
-        limitations=warning,
-        recommendation="Review even when the model predicts notumor."
-        if label == "notumor"
-        else "Flagged for closer review based on model category.",
-    )
+    result = batch.summary(scores.detach(), app.state.version)
     if visual:
         result.update(explain(features, scores[index], image))
+    result["grad_cam_available"] = bool(result.get("heatmap") and result.get("overlay"))
     return result
 
 
 @app.post(api + "/predict")
 @app.post(api + "/explain")
-async def upload(request: Request):
-    if request.headers.get("content-type") not in ("image/jpeg", "image/png"):
-        raise HTTPException(415, "Send raw JPEG or PNG bytes")
-    raw = bytearray()
-    async for chunk in request.stream():
-        if len(raw) + len(chunk) > 8 * 1024**2:
-            raise HTTPException(413, "Maximum 8 MiB")
-        raw.extend(chunk)
-    return await run_in_threadpool(analyze, raw, request.url.path.endswith("/explain"))
+async def upload(request: Request, retain: bool = False):
+    raw = await read_image(request)
+    result = await run_in_threadpool(
+        analyze, raw, request.url.path.endswith("/explain")
+    )
+    if result["grad_cam_available"]:
+        result.update(
+            history.save(dict(result, digest=sha256(raw).hexdigest()), retain)
+        )
+    return result
 
 
-if Path("dist").is_dir():
-    app.mount("/", StaticFiles(directory="dist", html=True))
+if DIST.is_dir():
+
+    def spa():
+        return FileResponse(DIST / "index.html")
+
+    for path in "analysis analysis/{id} dashboard history batch batch/{id} chat search settings about evaluation llm-judge".split():
+        app.add_api_route("/" + path, spa, methods=["GET"], include_in_schema=False)
+    app.mount("/", StaticFiles(directory=DIST, html=True))

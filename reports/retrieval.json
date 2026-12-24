@@ -1,0 +1,12 @@
+{
+  "count": 3808,
+  "dimension": 1280,
+  "queries": 952,
+  "build_s": 112.72307309999997,
+  "version": "EfficientNet-B0@37566164eca83428f86b9b5149392eee19fea3ff879f111cdb735c48ab467de2",
+  "signature": "53e08aa2dc94c6bebcb0163541c1fc8d1835a9b7fe15a1f4fb83c7d0052ad74c",
+  "precision5": 0.878361344537815,
+  "recall5": 0.0045884013324820425,
+  "map": 0.5116688752624551,
+  "latency_ms": 48.32619989495092
+}

@@ -1,5 +1,5 @@
 import json
-from pathlib import Path
+from backend.paths import MANIFEST, REPORTS, ROOT
 import pytest
 from fastapi.testclient import TestClient
 from backend.main import app, decode, normalize, classes
@@ -17,17 +17,17 @@ def test_flow(client):
         client.get("/api/v1/model-info").json()["preprocessing"]["classes"] == classes
     )
     assert client.get("/api/v1/metrics").json()["classes"] == classes
-    rows = json.loads(Path("manifest.json").read_text())
-    split = json.loads(Path("reports/split.json").read_text())
+    rows = json.loads(MANIFEST.read_text())
+    split = json.loads((REPORTS / "split.json").read_text())
     sets = [set(rows[i][2] for i in ids) for ids in split.values()]
     assert len(set.union(*sets)) == sum(map(len, sets))
     for label in classes:
-        path = next(rows[i][0] for i in split["test"] if rows[i][1] == label)
+        path = ROOT / next(rows[i][0] for i in split["test"] if rows[i][1] == label)
         assert normalize(decode(path)).shape == (3, 224, 224)
         a, b = [
             client.post(
                 "/api/v1/" + route,
-                content=Path(path).read_bytes(),
+                content=path.read_bytes(),
                 headers={"content-type": "image/jpeg"},
             ).json()
             for route in ("predict", "explain")
