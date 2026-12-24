@@ -82,7 +82,7 @@ Restart FastAPI after changing environment variables.
 
 The classifier returns softmax class scores; they are not calibrated patient probabilities. The model accepts unrelated images and always selects one of its four labels. Grad-CAM is exploratory attention, not segmentation. Metrics are dataset-level and do not establish clinical performance or patient-level generalization.
 
-The dataset, model weights, manifest, SQLite database, and generated similarity index are excluded from version control. Follow source dataset and model licenses. Do not redistribute data or derived artifacts without permission.
+The source training images under `data/Training` are versioned in this repository from the pinned upstream commit documented in the README. Model weights, generated manifest, SQLite database, and similarity index are excluded from version control. Preserve dataset attribution and do not redistribute other data or derived artifacts without permission.
 
 ## 9. Validation
 

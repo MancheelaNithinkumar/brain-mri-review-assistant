@@ -19,6 +19,8 @@ CerebraIQ is a local research prototype for reviewing brain MRI images. It class
 
 **Supported image input:** single-frame JPEG or PNG, up to 8 MiB, with supported dimensions from 32 to 4096 pixels. DICOM/PACS integration is not implemented.
 
+The public repository includes the 5,712-image training dataset under `data/Training`, sourced from [Mars-Shot-X-Dataset-](https://github.com/Sanvitha174/Mars-Shot-X-Dataset-) at commit `35877710cd66c2dfb1cf577fdd0c3b4a61b1d083`. The repository maintainer confirmed redistribution permission and de-identification for this publication. EXIF fields are removed from the published copies, with image orientation retained; decoded pixels were verified unchanged. Preserve source attribution and do not use these images for clinical decisions.
+
 ## Requirements
 
 - Python 3.11
@@ -28,7 +30,7 @@ CerebraIQ is a local research prototype for reviewing brain MRI images. It class
 - The source dataset and generated index for visual search
 - Ollama with `llama3.2:latest` for optional Chat and report-judge features
 
-Dataset images and model weights are not included in this repository. Follow their respective licenses and obtain any required permissions before use or redistribution.
+Model weights are not included in this repository. The dataset source and publication permission are documented above; follow the source attribution and use the images only for authorized research.
 
 ## Run locally
 
@@ -63,11 +65,9 @@ Open <http://127.0.0.1:8000>. API documentation is available at <http://127.0.0.
 
 ### Prepare a clean local installation
 
-The following steps acquire the dataset separately, audit it, train a checkpoint if needed, and build the visual-search index. They require the dataset repository and its license to permit your intended use. Training downloads pretrained ImageNet weights and can regenerate evaluation artifacts; do not run it if you need to preserve an existing checkpoint or metrics.
+The dataset is already included at `data/Training`. These steps audit it, train a checkpoint if needed, and build the visual-search index. Training downloads pretrained ImageNet weights and can regenerate evaluation artifacts; do not run it if you need to preserve an existing checkpoint or metrics.
 
 ```powershell
-git clone https://github.com/Sanvitha174/Mars-Shot-X-Dataset-.git data
-git -C data checkout 35877710cd66c2dfb1cf577fdd0c3b4a61b1d083
 python -m backend.audit
 # Run only if backend/baseline.pt is not already present.
 python -u -m backend.train
@@ -75,7 +75,7 @@ python -m backend.search
 npm --prefix frontend run build
 ```
 
-Keep the generated checkpoint, manifest, split, metrics, dataset, and search index from the same run together. The dataset, checkpoint, manifest, local database, and search index are intentionally excluded from Git.
+Keep the generated checkpoint, manifest, split, metrics, dataset version, and search index from the same run together. The checkpoint, manifest, local database, and search index are intentionally excluded from Git.
 
 ## Optional local Ollama
 
